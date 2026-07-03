@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "clone-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["serve", "-l", "5511", "marinelayer-clone"],
+      "port": 5511
+    }
+  ]
+}

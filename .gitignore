@@ -1,0 +1,5 @@
+node_modules/
+output/
+*-clone/
+*.zip
+.DS_Store
