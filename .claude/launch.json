@@ -6,6 +6,12 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["serve", "-l", "5511", "marinelayer-clone"],
       "port": 5511
+    },
+    {
+      "name": "cedrick-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["serve", "-l", "5512", "cedrick-gitego-clone"],
+      "port": 5512
     }
   ]
 }

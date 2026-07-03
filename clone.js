@@ -232,7 +232,14 @@ async function main() {
   await page.evaluate((refToLocal) => {
     const rewriteAttr = (el, attr) => {
       const raw = el.getAttribute(attr);
-      if (raw && refToLocal[raw.trim()]) el.setAttribute(attr, refToLocal[raw.trim()]);
+      if (raw && refToLocal[raw.trim()]) {
+        el.setAttribute(attr, refToLocal[raw.trim()]);
+        // crossorigin forces a CORS-mode fetch, which browsers refuse
+        // entirely under the file:// origin ("null") — pointless once the
+        // asset is local anyway, and it's the difference between the CSS
+        // loading or not when someone double-clicks index.html.
+        el.removeAttribute('crossorigin');
+      }
     };
 
     document.querySelectorAll('link[rel="stylesheet"][href]').forEach((el) => rewriteAttr(el, 'href'));
@@ -269,12 +276,13 @@ async function main() {
   console.log('Capturing rendered HTML...');
   const html = await page.content();
   fs.writeFileSync(path.join(OUT_DIR, 'index.html'), html, 'utf-8');
+  const usesModuleScripts = /<script[^>]*type=["']module["']/i.test(html);
 
   await browser.close();
 
   // Drop in repo-friendly extras so the output folder is ready to become
   // a GitHub repo as-is (git init && git add . && git commit).
-  writeRepoExtras(OUT_DIR, TARGET_URL);
+  writeRepoExtras(OUT_DIR, TARGET_URL, usesModuleScripts);
 
   console.log(`\nZipping output...`);
   const zipPath = `${OUT_DIR}.zip`;
@@ -283,14 +291,19 @@ async function main() {
   console.log(`\nDone.`);
   console.log(`Folder: ${OUT_DIR}`);
   console.log(`Zip:    ${zipPath}`);
-  console.log(`Open ${path.join(OUT_DIR, 'index.html')} in a browser to view the local clone.`);
+  console.log(`Serve it locally (required if the site uses <script type="module">, which browsers refuse to run over file://):`);
+  console.log(`  npx serve ${OUT_DIR}`);
 }
 
-function writeRepoExtras(outDir, sourceUrl) {
+function writeRepoExtras(outDir, sourceUrl, usesModuleScripts) {
   const gitignore = `node_modules/\n.DS_Store\n`;
   fs.writeFileSync(path.join(outDir, '.gitignore'), gitignore, 'utf-8');
 
-  const readme = `# Site Clone\n\nStatic offline clone of [${sourceUrl}](${sourceUrl}), captured with a headless-browser scraper (fully-rendered DOM + assets).\n\n## View it\n\nOpen \`index.html\` directly in a browser, or serve it locally:\n\n\`\`\`bash\nnpx serve .\n\`\`\`\n\n## Notes\n\n- This is a static snapshot for personal/reference use. Interactive features that depend on the original site's live backend (cart, search, filters) will not function.\n- Cloned on ${new Date().toISOString().slice(0, 10)}.\n`;
+  const viewSection = usesModuleScripts
+    ? `## View it\n\nThis site ships JavaScript as ES modules (\`<script type="module">\`). Browsers refuse to run module scripts loaded from a \`file://\` URL (a CORS restriction, not a bug in this clone) — double-clicking \`index.html\` will show an unstyled or blank page. You must serve it over HTTP:\n\n\`\`\`bash\nnpx serve .\n\`\`\`\n\nthen open the printed \`http://localhost:...\` URL.`
+    : `## View it\n\nOpen \`index.html\` directly in a browser, or serve it locally:\n\n\`\`\`bash\nnpx serve .\n\`\`\``;
+
+  const readme = `# Site Clone\n\nStatic offline clone of [${sourceUrl}](${sourceUrl}), captured with a headless-browser scraper (fully-rendered DOM + assets).\n\n${viewSection}\n\n## Notes\n\n- This is a static snapshot for personal/reference use. Interactive features that depend on the original site's live backend (cart, search, filters) will not function.\n- Cloned on ${new Date().toISOString().slice(0, 10)}.\n`;
   fs.writeFileSync(path.join(outDir, 'CLONE_README.md'), readme, 'utf-8');
 }
 
